@@ -15,7 +15,7 @@ curl -sfL "https://github.com/microsoft/onnxruntime/releases/download/v$ORT/$o" 
 curl -sfL "https://github.com/bblanchon/pdfium-binaries/releases/download/${PDF/\//%2F}/$p" -o "$t/$p"
 echo "$os  $t/$o" | sha256sum -c -; echo "$ps  $t/$p" | sha256sum -c -
 tar -xzf "$t/$p" -C "$t/p"
-case "$o" in *.zip) unzip -q "$t/$o" -d "$t/o";; *) tar -xzf "$t/$o" -C "$t/o";; esac
+case "$o" in *.zip) 7z x -y -o"$t/o" "$t/$o" >/dev/null;; *) tar -xzf "$t/$o" -C "$t/o";; esac
 if [ "$1" = win-x64 ]; then
   cp "$t/p/bin/pdfium.dll" "$t/pdfium.dll"; cp "$t"/o/*/lib/onnxruntime.dll "$t/onnxruntime.dll"; f="pdfium.dll onnxruntime.dll"
 else
