@@ -36,5 +36,10 @@ jobs:
           for p in 1706.03762 2006.11239; do curl -sfL "https://arxiv.org/pdf/$p" -o $p.pdf; time ./out/${{ matrix.out }} $p.pdf > check/$p.md; done
           grep -F 'softmax}(\frac{QK^{T}}{\sqrt{d_{k}}})V' check/1706.03762.md
           grep -c '<table>' check/1706.03762.md
+      - name: Read a scanned page
+        run: |
+          ./out/${{ matrix.out }} tests/scan.pdf | tee check/scan.md
+          grep -F 'The robin is one of the few birds that sings all winter' check/scan.md
+          grep -F '<td>Blackbird</td>' check/scan.md
       - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.out }}", path: "out/*\ncheck/*" }

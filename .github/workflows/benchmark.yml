@@ -1,0 +1,39 @@
+name: benchmark
+# Scores tinydoc on all of olmOCR-bench (1,403 PDFs) with the official test code.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feat/**"]
+    paths: [".github/workflows/benchmark.yml"]
+permissions:
+  contents: read
+jobs:
+  score:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Build
+        run: |
+          tools/fetch_libs.sh linux-x64
+          rustup update stable --no-self-update && rustup default stable
+          cargo build --release
+      - name: Get the benchmark
+        run: |
+          pip install -q "olmocr[bench]==0.4.27" numpy
+          python -m playwright install --with-deps chromium
+          mkdir -p bench && cp tools/score.py tools/mathscore.py bench/
+          python -c "from huggingface_hub import snapshot_download as d; d('allenai/olmOCR-bench', repo_type='dataset', local_dir='bench/olmocr', allow_patterns=['bench_data/*'])"
+          cd bench && (cd olmocr/bench_data/pdfs && find . -name '*.pdf' | sed 's|^\./||' | LC_ALL=C sort) > all.txt && wc -l all.txt
+      - name: Convert
+        run: |
+          cd bench && mkdir -p out/L
+          for i in 0 1; do THREADS=2 ../target/release/tinydoc --batch all.txt olmocr/bench_data/pdfs out/L $i 2 > out/L/t$i.tsv 2> out/L/e$i & done; wait
+          cat out/L/t?.tsv | wc -l; tail -3 out/L/e?
+      - name: Score
+        run: |
+          cd bench
+          python score.py out/L
+          python mathscore.py out/L all.txt
