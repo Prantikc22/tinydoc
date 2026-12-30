@@ -17,7 +17,7 @@ That's the whole interface. The models, the PDF engine and the OCR are all insid
 | **Overall score** | **62.5** | 53.4 |
 | **Formulas in arXiv papers** | **81.6** | 0 |
 
-<sub>All 1,403 PDFs; half were used for tuning, and the other half scored 61.0. Docling 2.134 score as published by [pdf-cpu-bench](https://github.com/artiz/pdf-cpu-bench).</sub>
+<sub>All 1,403 PDFs; half were used for tuning, and the other half scored 61.0. Measured on macOS; Linux x64 scores 62.3. Docling 2.134 score as published by [pdf-cpu-bench](https://github.com/artiz/pdf-cpu-bench).</sub>
 
 ## Why tinydoc
 
