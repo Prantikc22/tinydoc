@@ -1,7 +1,7 @@
 """Math tests with the official olmocr-bench comparison. Rendering reuses one browser page (same HTML, CSS and KaTeX calls as the official renderer) so it is quick.
 args: candidate_dir list.txt [--fail N] [--verify N]"""
 import sys,os,re,json,pathlib,pickle,hashlib,collections,random
-os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH",os.path.expanduser("~/Library/Caches/ms-playwright"))
+os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH",os.path.expanduser("~/Library/Caches/ms-playwright" if sys.platform=="darwin" else "~/.cache/ms-playwright"))
 S=pathlib.Path(__file__).parent; os.environ["HOME"]=str(S)
 import olmocr.bench.katex.render as K, olmocr.bench.tests as T
 from playwright.sync_api import sync_playwright

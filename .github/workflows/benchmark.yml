@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["feat/**"]
-    paths: [".github/workflows/benchmark.yml"]
+    paths: [".github/workflows/benchmark.yml", "tools/*score.py"]
 permissions:
   contents: read
 jobs:
