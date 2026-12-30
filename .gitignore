@@ -1,0 +1,5 @@
+/target
+/tinydoc-macos-arm64
+/assets/*.onnx
+/assets/*.dylib
+.DS_Store

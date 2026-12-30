@@ -1,0 +1,20 @@
+[package]
+name = "tinydoc"
+version = "0.1.0"
+edition = "2024"
+description = "PDF to Markdown and LaTeX in one 40 MB file. Tables, formulas and OCR on CPU, for LLMs and RAG."
+license = "Apache-2.0"
+repository = "https://github.com/Prantikc22/tinydoc"
+keywords = ["pdf", "markdown", "ocr", "latex", "rag"]
+categories = ["command-line-utilities", "text-processing"]
+
+[dependencies]
+libloading = "0.9.1"
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "load-dynamic", "api-24"] }
+zstd = "0.14.6"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
+panic = "abort"
