@@ -15,9 +15,9 @@ That's the whole interface. The models, the PDF engine and the OCR are all insid
 | olmOCR-bench | tinydoc | Docling |
 |---|---:|---:|
 | **Overall score** | **62.5** | 53.4 |
-| **Formulas in arXiv papers** | **81.0** | 0 |
+| **Formulas in arXiv papers** | **81.6** | 0 |
 
-<sub>All 1,403 PDFs; half were used for tuning, and the other half scores 61.0. Docling 2.134 score as published by [pdf-cpu-bench](https://github.com/artiz/pdf-cpu-bench).</sub>
+<sub>All 1,403 PDFs; half were used for tuning, and the other half scored 61.0. Docling 2.134 score as published by [pdf-cpu-bench](https://github.com/artiz/pdf-cpu-bench).</sub>
 
 ## Why tinydoc
 
@@ -29,10 +29,12 @@ That's the whole interface. The models, the PDF engine and the OCR are all insid
 
 ## Example
 
-A formula in a PDF comes out as LaTeX you can paste anywhere:
+From the PDF of [Attention Is All You Need](https://arxiv.org/abs/1706.03762), straight out of tinydoc:
+
+$$\text{Attention}(Q,K,V)=\ \text{softmax}(\frac{QK^{T}}{\sqrt{d_{k}}})V$$
 
 ```latex
-\lim_{\varepsilon\to0}\|\frac{G(I+\varepsilon h)-G(I)}{\varepsilon}-(\xi,\eta)\|_{X}=0
+\text{Attention}(Q,K,V)=\ \text{softmax}(\frac{QK^{T}}{\sqrt{d_{k}}})V
 ```
 
 ## Install

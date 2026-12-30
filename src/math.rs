@@ -117,7 +117,7 @@ fn glyph(c: &Ch) -> Option<G> {
     if st != "" { g.style = st; }
     if let Some((s, k)) = sym(ch) {
         if c.f != F::Text || !matches!(k, K::Accent) || c.c != '\u{b4}' { g.s = s.into(); g.k = k; }
-        if s == "\\prime" { g.oy = c.oy; }
+        if c.bold && c.f == F::Math && ch.is_alphabetic() { g.style = "\\boldsymbol"; }
         return Some(g);
     }
     match ch { 'ℝ' | 'ℂ' | 'ℕ' | 'ℤ' | 'ℚ' | 'ℙ' => { g.s = match ch { 'ℝ' => "R", 'ℂ' => "C", 'ℕ' => "N", 'ℤ' => "Z", 'ℚ' => "Q", _ => "P" }.into(); g.style = "\\mathbb"; return Some(g); } _ => {} }
@@ -153,7 +153,7 @@ fn bars(mut gs: Vec<G>, rules: &[Rect]) -> Vec<G> {
     for (i, r) in rs.iter().enumerate() {
         let em = gs.iter().map(|g| g.size).fold(0., f32::max);
         let inside = |g: &G| g.r.cx() > r.x0 - 1. && g.r.cx() < r.x1 + 1. && g.r.w() < r.w() + 0.8 * em;
-        let blocked = |g: &G| rs.iter().enumerate().any(|(j, q)| j != i && q.x0 < g.r.cx() && q.x1 > g.r.cx() && (q.cy() - r.cy()) * (q.cy() - g.r.cy()) < 0. && (q.cy() - r.cy()).abs() > 0.5);
+        let blocked = |g: &G| rs.iter().enumerate().any(|(j, q)| j != i && !(q.cy() >= g.r.y0 - 0.5 && q.cy() <= g.r.y1 + 0.5) && q.x0 < g.r.cx() && q.x1 > g.r.cx() && (q.cy() - r.cy()) * (q.cy() - g.r.cy()) < 0. && (q.cy() - r.cy()).abs() > 0.5);
         // follow touching rows of symbols away from the bar
         let side = |up: bool| -> Vec<usize> {
             let mut c: Vec<(f32, f32, usize)> = gs.iter().enumerate().filter(|(_, g)| inside(g) && !blocked(g) && (g.r.cy() < r.cy()) == up).map(|(k, g)| if up { (r.y0 - g.r.y1, r.y0 - g.r.y0, k) } else { (g.r.y0 - r.y1, g.r.y1 - r.y1, k) }).collect();
@@ -162,7 +162,7 @@ fn bars(mut gs: Vec<G>, rules: &[Rect]) -> Vec<G> {
             for (a, b, k) in c {
                 let g = &gs[k];
                 if a > end + if v.is_empty() { 0.8 * em } else { 0.45 * g.size.min(em) } { break; }
-                if !v.is_empty() && a > end + 0.04 * em && (g.k == K::Frac || g.size > 0.88 * gs[v[0]].size) { break; }
+                if v.iter().any(|&q| !matches!(gs[q].k, K::Accent | K::Wide)) && a > end + 0.04 * em && (g.k == K::Frac || g.size > 0.88 * gs[v[0]].size) { break; }
                 let owned = a > 0.6 * em && rs.iter().enumerate().any(|(j, q)| j != i && q.x0 < g.r.cx() && q.x1 > g.r.cx() && if up { q.y1 < g.r.y0 && g.r.y0 - q.y1 < 0.35 * em } else { q.y0 > g.r.y1 && q.y0 - g.r.y1 < 0.35 * em });
                 if owned { break; }
                 end = end.max(b); v.push(k);
@@ -483,6 +483,10 @@ pub fn inline(cs: &[Ch], rules: &[Rect]) -> Vec<(usize, usize, String)> {
         let p = near(i.checked_sub(1)); let q = near(Some(j));
         let script = cs[i].size < 0.85 * body && ((i > 0 && p == Some(T::Math) && cs[i - 1].size > 1.1 * cs[i].size) || (i > 2 && p == Some(T::Gap) && (cs[i - 1].c == '\n') && t[i - 3] == T::Math && cs[i - 3].size > 1.1 * cs[i].size));
         if j - i == 1 && cs[i].f == F::Italic && !(cs[i].c == 'a' && p != Some(T::Glue) && q != Some(T::Glue)) { t[i] = T::Math; }
+        else if j - i == 1 && cs[i].bold && cs[i].f == F::Text && {
+            let nx = (i + 1..n).find(|&k| t[k] != T::Gap); let pv = (0..i).rev().find(|&k| t[k] != T::Gap);
+            nx.is_some_and(|k| k == i + 1 && t[k] == T::Glue && cs[k].size < 0.8 * cs[i].size) || (nx.is_some_and(|k| "),".contains(cs[k].c) && !cs[k].bold) && pv.is_some_and(|k| "(,".contains(cs[k].c) && !cs[k].bold && cs[k].f != F::Text))
+        } { t[i] = T::Math; }
         else if j - i == 1 && cs[i].bold && cs[i].f == F::Text && ((i + 1..n).find(|&k| t[k] != T::Gap).is_some_and(|k| t[k] == T::Math || "=(,".contains(cs[k].c)) || (0..i).rev().find(|&k| t[k] != T::Gap).is_some_and(|k| t[k] == T::Math)) { t[i] = T::Math; }
         else if j - i == 1 && cs[i].bold && i > 1 && matches!(cs[i - 1].c, '(' | ',') && t[i - 2] == T::Math && q == Some(T::Glue) { t[i] = T::Math; }
         else if j - i <= 6 && j + 1 < n && p == Some(T::Glue) && matches!(cs[i - 1].c, '(' | '{' | '[') && cs[j].c == '(' && (cs[j + 1].f != F::Text) { for k in i..j { t[k] = T::Glue; } }
@@ -635,7 +639,7 @@ pub fn words(cs: &[Ch], rules: &[Rect], boxes: &[Rect], skip: &[Rect], text: imp
         // the box of the main line, so scripts do not disturb line grouping
         let v: Vec<&Ch> = rest[a..b].iter().filter(|c| c.size > 0.).collect();
         let em = v.iter().filter(|c| c.f != F::Ex).map(|c| c.size).fold(0., f32::max);
-        let main = v.iter().find(|c| c.f != F::Ex && c.size > 0.88 * em).or(v.first()).unwrap();
+        let main = v.iter().find(|c| c.f != F::Ex && c.c != '√' && !(c.cm && c.c == 'p') && c.size > 0.88 * em).or(v.first()).unwrap();
         let (x0, x1) = v.iter().fold((f32::MAX, f32::MIN), |q, c| (q.0.min(c.ink.x0), q.1.max(c.ink.x1)));
         out.push(Word { t: format!("{o1}{s}{o2}"), r: Rect { x0, y0: main.oy - 0.75 * em, x1, y1: main.oy + 0.22 * em } });
         at = b;

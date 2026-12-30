@@ -95,6 +95,7 @@ impl Pdf {
             let info = f!(self, b"FPDFText_GetFontInfo", unsafe extern "C" fn(P, c_int, *mut u8, c_ulong, *mut c_int) -> c_ulong);
             let mut fonts: std::collections::HashMap<Vec<u8>, (crate::math::F, bool, bool, bool, bool)> = Default::default();
             let mut high = 0;
+            let mut side = vec![];
             for i in 0..n {
                 let mut u = uni(tp, i);
                 // letters beyond the 16-bit range arrive as two halves
@@ -109,6 +110,7 @@ impl Pdf {
                 orig(tp, i, &mut ox, &mut oy);
                 let mut m = [0f32; 6];
                 let scale = if mat(tp, i, &mut m) != 0 { m[2].hypot(m[3]) } else { 1. };
+                side.push(rot == 0 && m[1].abs() > 2. * m[0].abs());
                 let mut name = [0u8; 128];
                 let len = info(tp, i, name.as_mut_ptr(), 128, std::ptr::null_mut()) as usize;
                 let (f, bold, cm, stm, sym) = if len == 0 { (crate::math::F::Text, false, false, false, false) } else {
@@ -120,9 +122,16 @@ impl Pdf {
                     } }
                 };
                 // spaces PDFium adds itself carry no font
+                // unnamed Greek letters come back as raw codes of TeX's math italic font
+                let c = if len > 0 && (0x0b..=0x1f).contains(&u) && String::from_utf8_lossy(&name[..len.min(128) - 1]).contains("CMMI") { "αβγδϵζηθικλμνξπρστυϕχ".chars().nth(u as usize - 0x0b).unwrap() } else { c };
                 let blank = c.is_whitespace() && (f != crate::math::F::Ex || r - l < 0.01);
                 let size = if len == 0 || blank { 0. } else { fsize(tp, i) as f32 * scale * k };
                 chars.push(Ch { c, r: map(b[0] as f64, b[1] as f64, b[2] as f64, b[3] as f64), ink: map(l, to, r, bo), oy: map(ox, oy, ox, oy).y0, size, f, bold, cm, stm, sym });
+            }
+            // sideways stamps in the page margin, such as the one arXiv adds
+            if side.iter().filter(|x| **x).count() * 5 < side.len() {
+                let mut i = 0;
+                chars.retain(|c: &Ch| { i += 1; !(side[i - 1] && (c.ink.x1 < 0.08 * w as f32 || c.ink.x0 > 0.92 * w as f32)) });
             }
             f!(self, b"FPDFText_ClosePage", unsafe extern "C" fn(P))(tp);
         }

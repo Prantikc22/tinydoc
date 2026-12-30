@@ -13,6 +13,8 @@ fn convert(p: &pdf::Pdf, m: &mut models::Models, path: &str) -> Result<String, S
         let scan = pg.is_scan();
         let mut regs = m.layout(&pg.img);
         let has_math = !scan && math::present(&pg.chars);
+        let tables: Vec<_> = regs.iter().filter(|r| r.label == "table" && r.score > 0.45).map(|r| r.r).collect();
+        regs.retain(|r| r.label != "formula" || !tables.iter().any(|t| t.has(r.r.cx(), r.r.cy())));
         if has_math { regs.retain_mut(|r| r.label != "formula" || math::standalone(&pg.chars, &r.r).map(|b| r.r = b).is_some()); }
         let pick = |l: &str, q: f32| regs.iter().filter(|r| r.label == l && r.score > q).map(|r| r.r).collect::<Vec<_>>();
         let ws = if scan { m.ocr(&pg.img, env("DET", 2200.)).into_iter().map(|l| layout::Word { t: l.t, r: l.r }).collect() }
