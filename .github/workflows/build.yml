@@ -38,7 +38,7 @@ jobs:
           grep -c '<table>' check/1706.03762.md
       - name: Read a scanned page
         run: |
-          ./out/${{ matrix.out }} tests/scan.pdf | tee check/scan.md
+          ./out/${{ matrix.out }} tests/scan.pdf check/scan.md && cat check/scan.md
           grep -F 'The robin is one of the few birds that sings all winter' check/scan.md
           grep -F '<td>Blackbird</td>' check/scan.md
       - uses: actions/upload-artifact@v4

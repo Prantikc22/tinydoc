@@ -28,10 +28,19 @@ fn convert(p: &pdf::Pdf, m: &mut models::Models, path: &str) -> Result<String, S
 }
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
+    if a.is_empty() || a[0] == "--help" || a[0] == "-h" {
+        println!("tinydoc {}: PDF to Markdown and LaTeX\n\nusage: tinydoc file.pdf file.md\n       tinydoc file.pdf > file.md", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    if a[0] == "--version" { println!("tinydoc {}", env!("CARGO_PKG_VERSION")); return; }
     let th = std::env::var("THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(4);
     let (p, mut m) = (pdf::Pdf::new(), models::Models::new(th));
     match a.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        [f] if f != "--help" => match convert(&p, &mut m, f) { Ok(s) => println!("{s}"), Err(e) => { eprintln!("{e}"); std::process::exit(1) } },
+        [f] => match convert(&p, &mut m, f) { Ok(s) => println!("{s}"), Err(e) => { eprintln!("{e}"); std::process::exit(1) } },
+        [f, o] if f != "--batch" => {
+            if o.to_lowercase().ends_with(".pdf") { eprintln!("the second file is the output, so it can't be a PDF: {o}"); std::process::exit(1) }
+            if let Err(e) = convert(&p, &mut m, f).and_then(|s| fs::write(o, s + "\n").map_err(|e| format!("cannot write {o}: {e}"))) { eprintln!("{e}"); std::process::exit(1) }
+        }
         // benchmark helper: --batch list.txt src_dir out_dir shard shards
         ["--batch", list, src, out, i, n] => {
             let (i, n): (usize, usize) = (i.parse().unwrap(), n.parse().unwrap());
@@ -44,6 +53,6 @@ fn main() {
                 println!("{f}\t{:.3}", t.elapsed().as_secs_f32());
             }
         }
-        _ => println!("usage: tinydoc file.pdf > file.md"),
+        _ => { eprintln!("usage: tinydoc file.pdf file.md"); std::process::exit(1) }
     }
 }

@@ -2,10 +2,10 @@
 
 **Turn any PDF into clean Markdown for LLMs and RAG. Real LaTeX formulas, tables and OCR. No GPU, no Python, no cloud.**
 
-![Size](https://img.shields.io/badge/size-40_MB-brightgreen) ![Runs on](https://img.shields.io/badge/runs_on-CPU_only-blue) ![Built with](https://img.shields.io/badge/built_with-Rust-orange) ![License](https://img.shields.io/badge/license-Apache_2.0-lightgrey)
+![Size](https://img.shields.io/badge/size-40_MB-brightgreen) ![Runs on](https://img.shields.io/badge/runs_on-CPU_only-blue) ![Built with](https://img.shields.io/badge/built_with-Rust-orange) ![Platforms](https://img.shields.io/badge/platforms-macOS_|_Linux_|_Windows-blueviolet) ![License](https://img.shields.io/badge/license-Apache_2.0-lightgrey)
 
 ```bash
-tinydoc paper.pdf > paper.md
+tinydoc paper.pdf paper.md
 ```
 
 That's the whole interface. The models, the PDF engine and the OCR are all inside the one file.
@@ -39,17 +39,39 @@ $$\text{Attention}(Q,K,V)=\ \text{softmax}(\frac{QK^{T}}{\sqrt{d_{k}}})V$$
 
 ## Install
 
-macOS on Apple Silicon (macOS 13.4 or later):
+One file, no installer. Pick your system:
+
+**macOS** (Apple Silicon, 13.4 or later)
 
 ```bash
 curl -L https://github.com/Prantikc22/tinydoc/releases/latest/download/tinydoc-macos-arm64 -o tinydoc && chmod +x tinydoc
 ```
 
+**Linux** (x64, Ubuntu 22.04 / glibc 2.35 or later)
+
 ```bash
-./tinydoc paper.pdf > paper.md
+curl -L https://github.com/Prantikc22/tinydoc/releases/latest/download/tinydoc-linux-x64 -o tinydoc && chmod +x tinydoc
 ```
 
-Linux and Windows are next. Star or watch the repo to hear when they land.
+**Linux** (ARM64)
+
+```bash
+curl -L https://github.com/Prantikc22/tinydoc/releases/latest/download/tinydoc-linux-arm64 -o tinydoc && chmod +x tinydoc
+```
+
+**Windows** (x64, PowerShell)
+
+```powershell
+curl.exe -L https://github.com/Prantikc22/tinydoc/releases/latest/download/tinydoc-windows-x64.exe -o tinydoc.exe
+```
+
+Then:
+
+```bash
+./tinydoc paper.pdf paper.md
+```
+
+If Windows says `VCRUNTIME140.dll` or `MSVCP140.dll` is missing, install Microsoft's free [Visual C++ runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
 ## Use it for
 
@@ -68,13 +90,13 @@ Linux and Windows are next. Star or watch the repo to hear when they land.
 
 ## Build from source
 
-Needs Rust and an Apple Silicon Mac.
+Needs Rust. On Linux and Windows, first run `tools/fetch_libs.sh linux-x64`, `linux-arm64` or `win-x64` (in Git Bash on Windows).
 
 ```bash
 git clone https://github.com/Prantikc22/tinydoc && cd tinydoc && cargo build --release
 ```
 
-The scoring scripts are in [`tools/`](tools).
+The scoring scripts are in [`tools/`](tools), and the [benchmark workflow](.github/workflows/benchmark.yml) reruns all 1,403 PDFs on GitHub's machines.
 
 ## License
 
