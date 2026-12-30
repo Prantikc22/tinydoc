@@ -1,7 +1,12 @@
 use crate::geom::{Img, Rect};
 use ort::{session::Session, value::Tensor};
 // Pinned to 1.30.1: 1.31 and 1.32 return wrong results for det.onnx on an Apple M2.
+#[cfg(target_os = "macos")]
 static ORT: &[u8] = include_bytes!("../packed/libonnxruntime.dylib.zst");
+#[cfg(target_os = "linux")]
+static ORT: &[u8] = include_bytes!("../packed/libonnxruntime.so.zst");
+#[cfg(target_os = "windows")]
+static ORT: &[u8] = include_bytes!("../packed/onnxruntime.dll.zst");
 static LAYOUT: &[u8] = include_bytes!("../packed/layout.onnx.zst");
 static DET: &[u8] = include_bytes!("../packed/det.onnx.zst");
 static REC: &[u8] = include_bytes!("../packed/rec.onnx.zst");
@@ -35,15 +40,29 @@ const M: [f32; 3] = [0.485, 0.456, 0.406];
 const D: [f32; 3] = [0.229, 0.224, 0.225];
 fn t(shape: [usize; 4], v: Vec<f32>) -> Tensor<f32> { Tensor::from_array((shape, v)).expect("tensor") }
 
-/// Hands freed memory back to macOS between steps, and prints the peak when DEBUG is set.
+/// Hands freed memory back to the system between steps, and prints the peak when DEBUG is set.
 pub fn mem(step: &str) {
-    unsafe extern "C" { fn malloc_zone_pressure_relief(z: *mut std::ffi::c_void, goal: usize) -> usize; }
-    unsafe { malloc_zone_pressure_relief(std::ptr::null_mut(), 0) };
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" { fn malloc_zone_pressure_relief(z: *mut std::ffi::c_void, goal: usize) -> usize; }
+        unsafe { malloc_zone_pressure_relief(std::ptr::null_mut(), 0) };
+    }
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        unsafe extern "C" { fn malloc_trim(pad: usize) -> i32; }
+        unsafe { malloc_trim(0) };
+    }
     if std::env::var("DEBUG").is_err() { return; }
-    unsafe extern "C" { fn getrusage(who: i32, r: *mut [i64; 32]) -> i32; }
-    let mut r = [0i64; 32];
-    unsafe { getrusage(0, &mut r) };
-    eprintln!("MEM {step:14} peak {} MB", r[4] / 1048576);
+    #[cfg(unix)]
+    {
+        unsafe extern "C" { fn getrusage(who: i32, r: *mut [i64; 32]) -> i32; }
+        let mut r = [0i64; 32];
+        unsafe { getrusage(0, &mut r) };
+        // macOS counts bytes, Linux counts kilobytes
+        eprintln!("MEM {step:14} peak {} MB", r[4] / if cfg!(target_os = "macos") { 1048576 } else { 1024 });
+    }
+    #[cfg(not(unix))]
+    eprintln!("MEM {step}");
 }
 impl Models {
     pub fn new(threads: usize) -> Self {

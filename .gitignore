@@ -3,3 +3,5 @@
 /assets/*.onnx
 /assets/*.dylib
 .DS_Store
+/packed/*.so.zst
+/packed/*.dll.zst

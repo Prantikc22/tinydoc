@@ -1,0 +1,40 @@
+name: build
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, lib: linux-x64, out: tinydoc-linux-x64 }
+          - { os: ubuntu-22.04-arm, lib: linux-arm64, out: tinydoc-linux-arm64 }
+          - { os: windows-2022, lib: win-x64, out: tinydoc-windows-x64.exe }
+          - { os: macos-15, lib: "", out: tinydoc-macos-arm64 }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install zstd
+        if: runner.os == 'Windows'
+        run: command -v zstd || choco install zstandard -y
+      - name: Get libraries
+        if: matrix.lib != ''
+        run: tools/fetch_libs.sh ${{ matrix.lib }}
+      - name: Build
+        run: |
+          rustup update stable --no-self-update && rustup default stable
+          cargo build --release
+          mkdir -p out && cp target/release/tinydoc${{ runner.os == 'Windows' && '.exe' || '' }} out/${{ matrix.out }} && ls -l out
+      - name: Convert real papers
+        run: |
+          mkdir -p check
+          for p in 1706.03762 2006.11239; do curl -sfL "https://arxiv.org/pdf/$p" -o $p.pdf; time ./out/${{ matrix.out }} $p.pdf > check/$p.md; done
+          grep -F 'softmax}(\frac{QK^{T}}{\sqrt{d_{k}}})V' check/1706.03762.md
+          grep -c '<table>' check/1706.03762.md
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.out }}", path: "out/*\ncheck/*" }

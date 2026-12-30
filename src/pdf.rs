@@ -2,9 +2,14 @@
 //! Minimal PDFium binding. The library is embedded and unpacked to a temp file on first run.
 use crate::geom::{Img, Rect};
 use libloading::Library;
-use std::ffi::{CString, c_char, c_double, c_float, c_int, c_uint, c_ulong, c_void};
+use std::ffi::{c_char, c_double, c_float, c_int, c_uint, c_ulong, c_void};
 type P = *mut c_void;
+#[cfg(target_os = "macos")]
 static LIB: &[u8] = include_bytes!("../packed/libpdfium.dylib.zst");
+#[cfg(target_os = "linux")]
+static LIB: &[u8] = include_bytes!("../packed/libpdfium.so.zst");
+#[cfg(target_os = "windows")]
+static LIB: &[u8] = include_bytes!("../packed/pdfium.dll.zst");
 
 pub struct Pdf { lib: Library }
 #[derive(Clone)]
@@ -22,11 +27,11 @@ macro_rules! f { ($s:expr, $n:literal, $t:ty) => { unsafe { *$s.lib.get::<$t>($n
 
 /// Writes an embedded library to a temp file once, and returns its path.
 pub fn unpack(name: &str, b: &[u8]) -> std::path::PathBuf {
-    let p = std::env::temp_dir().join(format!("tinydoc-{name}-{}.dylib", b.len()));
+    let p = std::env::temp_dir().join(format!("tinydoc-{name}-{}{}", b.len(), std::env::consts::DLL_SUFFIX));
     if !p.exists() {
         let t = p.with_extension(format!("{}", std::process::id()));
         std::fs::write(&t, zstd::decode_all(b).expect("unpack library")).expect("unpack library");
-        std::fs::rename(&t, &p).expect("unpack library");
+        if std::fs::rename(&t, &p).is_err() && !p.exists() { panic!("unpack library"); }
     }
     p
 }
@@ -50,8 +55,9 @@ impl Pdf {
     /// Reads every page. `long_side` is the rendered size of the longer edge in pixels.
     pub fn pages(&self, path: &str, long_side: f32, mut each: impl FnMut(Page)) -> Result<(), String> {
         unsafe {
-            let c = CString::new(path).unwrap();
-            let doc = f!(self, b"FPDF_LoadDocument", unsafe extern "C" fn(*const c_char, *const c_char) -> P)(c.as_ptr(), std::ptr::null());
+            // read the file here, so any path works on every system
+            let data = std::fs::read(path).map_err(|e| format!("cannot open {path}: {e}"))?;
+            let doc = f!(self, b"FPDF_LoadMemDocument64", unsafe extern "C" fn(*const u8, usize, *const c_char) -> P)(data.as_ptr(), data.len(), std::ptr::null());
             if doc.is_null() { return Err(format!("cannot open {path}")); }
             let n = f!(self, b"FPDF_GetPageCount", unsafe extern "C" fn(P) -> c_int)(doc);
             for i in 0..n {
